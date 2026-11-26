@@ -1,0 +1,16 @@
+# Local-only: real service definitions, secrets, device overrides
+**/config/
+
+**/dist/
+**/releases/
+**/backups/
+*.zip
+*.tgz
+.DS_Store
+
+# CI kernel config must be tracked
+!mainline/config/
+!mainline/config/**
+!mainline/7.3.1/config/
+!mainline/7.3.1/config/**
+release/*.img
