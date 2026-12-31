@@ -2,5 +2,5 @@ id=chroot-mount
 name=Chroot Mount
 version=1.3.0
 versionCode=4
-author=owner
+author=mt6755-m5note
 description=Mount Debian chroot filesystems (proc/sys/dev/devpts) and prepare tmpfs before services start

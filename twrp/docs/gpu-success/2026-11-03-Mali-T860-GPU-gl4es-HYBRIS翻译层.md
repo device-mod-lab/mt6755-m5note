@@ -15,7 +15,7 @@ make -j12
 ```
 
 **编译产物**：`lib/libGL.so.1`（1.9 MB）
-**下载**：https://github.com/owner/magisk-chroot-boot/raw/main/twrp/docs/gpu-success/libGL-gl4es-hybris.so.1
+**下载**：https://github.com/<owner>/magisk-chroot-boot/raw/main/twrp/docs/gpu-success/libGL-gl4es-hybris.so.1
 
 ### gl4es HYBRIS 初始化成功
 ```
