@@ -14,3 +14,7 @@
 !mainline/7.3.1/config/
 !mainline/7.3.1/config/**
 release/*.img
+
+# 二进制产物不进 git（走 GitHub Release asset）
+*.img
+*.tar.gz
