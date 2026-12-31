@@ -1,23 +1,37 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
-while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 1; done
-while [ ! -f /data/debian/proc/version ]; do sleep 1; done
 D=/data/debian
-log() { echo "[services] $1" | tee -a /data/local/tmp/services.log; }
+ERRLOG="$MODDIR/error.log"
+
+log() { :; }
+logerr() {
+  if [ -f "$ERRLOG" ] && [ "$(wc -c < "$ERRLOG" 2>/dev/null)" -gt 65536 ]; then : > "$ERRLOG"; fi
+  echo "[$(date '+%m-%d %H:%M:%S')] $1" >> "$ERRLOG" 2>/dev/null
+}
+wait_boot() {
+  i=0
+  while [ "$(getprop sys.boot_completed)" != "1" ] && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+  [ "$(getprop sys.boot_completed)" = "1" ] || logerr "boot_completed timeout, continue anyway"
+}
+sup_up() { $D/bin/busybox chroot $D /usr/bin/supervisorctl -c /etc/supervisor/supervisord.conf pid >/dev/null 2>&1; }
+
+wait_boot
+i=0
+while [ ! -x "$D/bin/busybox" ] && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done
+if [ ! -x "$D/bin/busybox" ]; then logerr "busybox missing, abort"; exit 1; fi
+i=0
+while [ ! -f "$D/proc/version" ] && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+[ -f "$D/proc/version" ] || { logerr "chroot proc not mounted, abort"; exit 1; }
+sup_up && { log "supervisord already up"; exit 0; }
+
 unset LD_PRELOAD LD_LIBRARY_PATH
-log "Starting supervisord..."
 n=0
 while [ $n -lt 3 ]; do
   n=$((n+1))
-  # su - root applies the chroot's /etc/group (inet 3003 / net_raw 3004)
-  # so supervisord and every service inherit network permission. A plain
-  # chroot would keep Android root's empty supplementary groups.
   setsid $D/bin/busybox chroot $D /bin/su -s /bin/sh - root -c "exec /usr/bin/supervisord -c /etc/supervisor/supervisord.conf"
   sleep 4
-  if $D/bin/busybox chroot $D /usr/bin/supervisorctl -c /etc/supervisor/supervisord.conf pid >/dev/null 2>&1; then
-    log "Supervisord up (attempt $n)"
-    break
-  fi
-  log "Supervisord attempt $n failed"
+  if sup_up; then log "supervisord up (attempt $n)"; exit 0; fi
+  log "supervisord attempt $n failed"
 done
-log "All done"
+logerr "supervisord failed after 3 attempts"
+exit 1
