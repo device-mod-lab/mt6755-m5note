@@ -1,20 +1,16 @@
 #!/system/bin/sh
-# One-shot static IP: after boot, add STATIC_IP and drop the DHCP lease.
-# Config: /data/adb/static-ip.conf (falls back to the values below).
-
-MODDIR=${0%/*}
-LOG=/data/local/tmp/static-ip.log
-CONF=/data/adb/static-ip.conf
-
-STATIC_IP=192.168.31.213
+# one-shot：开机后用静态 IP 替换 DHCP 地址。长等待保持原样（用户强调：WiFi 关联慢，不能缩短）。
+IP=192.168.31.213
 PREFIX=24
 IFACE=wlan0
-SUBNET=192.168.31.
+MODDIR=${0%/*}
+ERRLOG="$MODDIR/error.log"
 
-[ -f "$CONF" ] && . "$CONF"
-
-log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] [static-ip] $1" >> "$LOG"; }
-
+log() { :; }
+logerr() {
+  if [ -f "$ERRLOG" ] && [ "$(wc -c < "$ERRLOG" 2>/dev/null)" -gt 65536 ]; then : > "$ERRLOG"; fi
+  echo "[$(date '+%m-%d %H:%M:%S')] $1" >> "$ERRLOG" 2>/dev/null
+}
 addrs() {
   ip -4 -o addr show dev "$IFACE" 2>/dev/null | sed -n 's/.*inet \([0-9.]*\/[0-9]*\).*/\1/p'
 }
@@ -24,28 +20,30 @@ while [ "$(getprop sys.boot_completed)" != "1" ] && [ $i -lt 150 ]; do
   sleep 2
   i=$((i+1))
 done
-[ "$(getprop sys.boot_completed)" = "1" ] || { log "boot timeout, exit"; exit 0; }
+[ "$(getprop sys.boot_completed)" = "1" ] || logerr "boot_completed timeout, continue anyway"
 
-# Wait for the DHCP lease; without it there is nothing to replace.
 i=0
 while [ $i -lt 90 ]; do
-  addrs | grep -q "^${SUBNET}" && break
-  sleep 2
   i=$((i+1))
+  addrs | grep -q '^192\.168\.31\.' && break
+  sleep 2
 done
-addrs | grep -q "^${SUBNET}" || { log "no ${SUBNET}x address on $IFACE, skip"; exit 0; }
+if ! addrs | grep -q '^192\.168\.31\.'; then
+  logerr "no 192.168.31.x on $IFACE after 180s, skip static IP"
+  exit 0
+fi
 
 sleep 2
-
-# Keep the secondary address alive when the primary (DHCP) one is deleted.
 echo 1 > /proc/sys/net/ipv4/conf/$IFACE/promote_secondaries 2>/dev/null
 echo 1 > /proc/sys/net/ipv4/conf/all/promote_secondaries 2>/dev/null
 
-ip addr add "$STATIC_IP/$PREFIX" dev "$IFACE" 2>/dev/null && log "added $STATIC_IP/$PREFIX"
+if ! addrs | grep -q "^${IP}/${PREFIX}$"; then
+  ip addr add "$IP/$PREFIX" dev "$IFACE" 2>/dev/null || logerr "ip addr add $IP/$PREFIX failed"
+fi
 
 for a in $(addrs); do
-  [ "$a" = "$STATIC_IP/$PREFIX" ] && continue
-  ip addr del "$a" dev "$IFACE" 2>/dev/null && log "removed $a"
+  [ "$a" = "$IP/$PREFIX" ] && continue
+  ip addr del "$a" dev "$IFACE" 2>/dev/null
 done
 
 log "final: $(addrs | tr '\n' ' ')"
