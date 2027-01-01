@@ -43,8 +43,8 @@ mkdir -p "$D/tmp" "$D/var/log" "$D/var/lib/apt/lists" "$D/var/cache/apt" "$D/run
 do_mount tmp "$D/tmp" $B mount -t tmpfs tmpfs "$D/tmp"
 do_mount varlog "$D/var/log" $B mount -t tmpfs -o size=64M tmpfs "$D/var/log"
 mkdir -p "$D/var/log/supervisor" 2>/dev/null
-do_mount aptlists "$D/var/lib/apt/lists" $B mount -t tmpfs -o size=128M tmpfs "$D/var/lib/apt/lists"
-do_mount aptcache "$D/var/cache/apt" $B mount -t tmpfs -o size=128M tmpfs "$D/var/cache/apt"
+do_mount aptlists "$D/var/lib/apt/lists" $B mount -t tmpfs -o size=384M tmpfs "$D/var/lib/apt/lists"
+do_mount aptcache "$D/var/cache/apt" $B mount -t tmpfs -o size=384M tmpfs "$D/var/cache/apt"
 chmod 755 "$D/run/sshd" 2>/dev/null
 
 # /dev/shm 里预留 supervisor 目录（easytier 等日志进内存需要；recovery 的 /dev 是 bind 的宿主 /dev）
